@@ -221,6 +221,7 @@ a{color:inherit}
   .scaler{height:auto!important}
   @page{size:A4;margin:0}
 }
+.lnso{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px;padding:6px;background:#FFF4F2;border-radius:8px}.lnso .btn{flex:0 1 auto}
 </style>
 </head>
 <body>
@@ -626,7 +627,9 @@ function orderCard(s, o, filter, actions, undo){
     : o.seen ? '<div class="stt y">見た ' + hm(o.seen) + '　→ ハンディに打ったら「ハンディに入れた」</div>' : '<div class="stt r">鳴っています</div>';
   const cx = s.rt.kConfirm === o.id;
   return '<div class="oc ' + cls + '"><div class="hd"><span class="no">注文 ' + o.no + '</span><span class="tb">' + h(tb.name) + '</span><span class="tm">' + hm(o.at) + '（' + ago(o.at) + '）</span></div>' + st
-    + lines.map(l => '<div class="ln"><span class="pill ' + l.kind + '">' + (l.kind === 'food' ? '料理' : '飲み物') + '</span><span style="flex:1;min-width:0"><span class="o">' + h(l.cat) + '｜</span>' + h(l.name) + (l.plan ? ' <span class="pill plan">飲み放題</span>' : '') + (l.opts ? '<br><span class="o">' + h(l.opts) + '</span>' : '') + '</span><span class="q">×' + l.qty + '</span></div>').join('')
+    + lines.map((l, ix) => { const key = o.id + ':' + ix; const it = s.items.find(i => i.id === l.item); const so = it && soldOut(s, it); const can = actions && it && !o.canceled;
+      return '<div class="ln"' + (can ? ' data-lsel="' + key + '" style="cursor:pointer"' : '') + '><span class="pill ' + l.kind + '">' + (l.kind === 'food' ? '料理' : '飲み物') + '</span><span style="flex:1;min-width:0"><span class="o">' + h(l.cat) + '｜</span>' + h(l.name) + (l.plan ? ' <span class="pill plan">飲み放題</span>' : '') + (so ? ' <span class="pill sold">売り切れ中</span>' : '') + (l.opts ? '<br><span class="o">' + h(l.opts) + '</span>' : '') + '</span><span class="q">×' + l.qty + '</span></div>'
+        + (can && s.rt.lineSel === key ? (so ? '<div class="lnso note">この品は売り切れ中です（戻す時はキッチンの「売り切れ」）。</div>' : '<div class="lnso"><button class="btn sm ng" data-lso="' + it.id + '">' + h(l.name) + 'を売り切れにする（今日だけ）</button><button class="btn sm" data-lsel="' + key + '">やめる</button></div>') : ''); }).join('')
     + (filter !== 'all' && lines.length < o.lines.length ? '<div class="note">ほかに' + (filter === 'food' ? '飲み物' : '料理') + 'が' + (o.lines.length - lines.length) + '品あります</div>' : '')
     + (o.note ? '<div class="memo">一言：' + h(o.note) + '</div>' : '')
     + (actions && !o.canceled && !o.entered ? (cx
@@ -695,7 +698,7 @@ function kTableDetail(s, tb){
 function kSold(s){
   const q = (S.soq || '').trim();
   let out = '<div class="rcpt"><span class="s">売り切れにする時：</span><span class="filt" style="margin:0;flex:1"><button data-som="today" class="' + (s.rt.soMode === 'today' ? 'on' : '') + '">今日だけ</button><button data-som="until" class="' + (s.rt.soMode === 'until' ? 'on' : '') + '">戻すまで</button></span></div>'
-    + '<p class="note" style="margin:0 0 6px">「今日だけ」は次の営業日に自動で販売中に戻ります。押すと、お客様の画面ですぐ押せなくなります。</p>'
+    + '<p class="note" style="margin:0 0 6px">「今日だけ」は次の営業日に自動で販売中に戻ります。押すと、お客様の画面ですぐ押せなくなります。届いた注文の品を押しても、売り切れにできます。</p>'
     + '<div class="f" style="margin:4px 0"><input type="text" id="soQ" placeholder="品の名前で探す" value="' + h(q) + '"></div>';
   for(const c of s.categories.filter(c => !c.hidden)){
     const its = s.items.filter(i => i.cat === c.id && i.visible && (!q || i.name.includes(q)));
@@ -802,7 +805,7 @@ function oRecv(s){
   return '<div class="ocard"><h3>受け付ける時間</h3><p class="note" style="margin:0">時間の外は、お客様の画面でメニューは見られますが、頼めません。終わり＝ラストオーダー。' + h(s.hours_note || '') + '</p><table class="htable">'
     + [1,2,3,4,5,6,0].map(d => { const x = s.hours[d]; return '<tr><td style="width:2em"><b>' + WD[d] + '</b></td><td><label class="chk" style="padding:0"><input type="checkbox" data-hc="' + d + '"' + (x.closed ? '' : ' checked') + '>受ける</label></td><td><input type="time" data-hs="' + d + '" value="' + x.start + '"' + (x.closed ? ' disabled' : '') + ' aria-label="始め"></td><td>〜</td><td><input type="time" data-he="' + d + '" value="' + x.end + '"' + (x.closed ? ' disabled' : '') + ' aria-label="終わり"></td></tr>'; }).join('') + '</table></div>'
     + '<div class="ocard"><h3>注文の音</h3><div class="row"><select data-st="sound" style="min-height:44px;border-radius:8px;border:1px solid #CFC7BC"><option value="1"' + (st.sound == 1 ? ' selected' : '') + '>音1（ピピピ）</option><option value="2"' + (st.sound == 2 ? ' selected' : '') + '>音2（ポーン）</option><option value="3"' + (st.sound == 3 ? ' selected' : '') + '>音3（ドミソ）</option></select><button class="btn sm" id="oTry">試す</button></div>'
-    + '<label class="chk"><input type="checkbox" data-st="sound_repeat"' + (st.sound_repeat ? ' checked' : '') + '>「見た」を押すまで鳴り続ける（外すと1回だけ）</label>'
+    + '<div class="f"><label>鳴り方</label><span class="filt" style="margin:0;display:flex"><button data-snd="1" class="' + (!st.sound_repeat ? 'on' : '') + '">1回だけ鳴る</button><button data-snd="2" class="' + (st.sound_repeat ? 'on' : '') + '">鳴り続ける</button></span><div class="note">鳴り続ける時は、「見た」か「ハンディに入れた」を押すまで3秒ごとに鳴ります。</div></div>'
     + '<div class="f"><label>入れ忘れの知らせ</label><select data-st="forget_minutes">' + [[0,'使わない'],[3,'見てから3分'],[5,'見てから5分'],[10,'見てから10分']].map(([v, n]) => '<option value="' + v + '"' + (st.forget_minutes == v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select><div class="note">「見た」の後、決めた分を過ぎても「ハンディに入れた」が無い注文を赤くして、短く鳴らします。</div></div></div>'
     + '<div class="ocard"><h3>注文の決まり</h3><div class="f"><label>1回の注文で、1品いくつまで</label><select data-st="max_per_item">' + [1,2,3,4,5,6,8,10].map(n => '<option' + (st.max_per_item == n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>'
     + '<label class="chk"><input type="checkbox" data-st="note_field"' + (st.note_field ? ' checked' : '') + '>カートに「お店への一言」の欄を出す</label>'
@@ -928,7 +931,7 @@ function download(name, text, type){
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('button, a'); if(!b) return;
+  const b = e.target.closest('button, a, [data-lsel]'); if(!b) return;
   const s = sh(), d = b.dataset;
   S.toast = '';
   if(d.view){ S.view = d.view; if(d.op2) S.opage = d.op2; return render(); }
@@ -976,6 +979,9 @@ document.addEventListener('click', e => {
   if(d.kplan){ const v = s.rt.visits[d.kplan]; v.plan = ($('#kPlan') || {}).value || s.plans[0].id; v.planStart = now(); v.planStop = null; hist(s, tableOf(s, v.table).name + 'で飲み放題を始めた'); S.keepScroll = true; return render(); }
   if(d.kplanstop){ const v = s.rt.visits[d.kplanstop]; v.planStop = now(); hist(s, tableOf(s, v.table).name + 'の飲み放題を止めた'); S.keepScroll = true; return render(); }
   if(d.som){ s.rt.soMode = d.som; S.keepScroll = true; return render(); }
+  if(d.snd){ s.settings.sound_repeat = d.snd === '2'; hist(s, '注文の鳴り方を「' + (d.snd === '2' ? '鳴り続ける' : '1回だけ') + '」にした'); S.keepScroll = true; return render(); }
+  if(d.lsel){ s.rt.lineSel = s.rt.lineSel === d.lsel ? null : d.lsel; S.keepScroll = true; return render(); }
+  if(d.lso){ const it = itemOf(s, d.lso); if(!soldOut(s, it)){ it.soldout = 'today'; it.soldAt = now(); hist(s, it.name + 'を売り切れにした（注文から）'); } s.rt.lineSel = null; S.toast = it.name + 'を今日だけ売り切れにしました（戻す時はキッチンの「売り切れ」）。'; S.keepScroll = true; return render(); }
   if(d.so){ const it = itemOf(s, d.so); if(soldOut(s, it)){ it.soldout = null; hist(s, it.name + 'を販売中に戻した'); } else { it.soldout = s.rt.soMode; it.soldAt = now(); hist(s, it.name + 'を売り切れにした'); } S.keepScroll = true; return render(); }
   if(d.soo){ const [iid, oid] = d.soo.split(':'); const it = itemOf(s, iid); const o = it.groups.map(id => groupOf(s, id)).flatMap(g => g.options).find(o => o.id === oid);
     if(soldOut(s, o)) o.soldout = null; else { o.soldout = s.rt.soMode; o.soldAt = now(); } S.keepScroll = true; return render(); }
